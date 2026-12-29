@@ -42,7 +42,9 @@ def get_secret(name: str) -> str:
         return response.read().decode().strip()
 
 
-def fire_callback(status: str = "COMPLETED", error: str | None = None) -> None:
+def fire_callback(
+    status: str = "COMPLETED", error: str | None = None, conversation_id: str | None = None
+) -> None:
     """Report the run result; the service marks a silent run as failed."""
     url = os.environ.get("AUTOMATION_CALLBACK_URL", "")
     if not url:
@@ -50,11 +52,16 @@ def fire_callback(status: str = "COMPLETED", error: str | None = None) -> None:
     body = {"status": status, "run_id": os.environ.get("AUTOMATION_RUN_ID", "")}
     if error:
         body["error"] = error
+    if conversation_id:
+        body["conversation_id"] = conversation_id
     request = urllib.request.Request(
         url,
         data=json.dumps(body).encode(),
         method="POST",
-        headers={"Content-Type": "application/json"},
+        headers={
+            "Content-Type": "application/json",
+            "Authorization": f"Bearer {os.environ.get('AUTOMATION_CALLBACK_API_KEY', '')}",
+        },
     )
     try:
         with urllib.request.urlopen(request, timeout=30):
@@ -124,20 +131,7 @@ def claim_target(task: str, config: dict) -> str:
     """Append the claimed dispatch target block for the triage prompt."""
     if task != "triase":
         return ""
-    api_key = ""
-    for name in ("AUTOMATION_API_KEY", "OPENHANDS_API_KEY"):
-        try:
-            api_key = get_secret(name)
-            if api_key:
-                break
-        except Exception:
-            continue
-    if not api_key:
-        raise RuntimeError("no AUTOMATION_API_KEY / OPENHANDS_API_KEY secret for the KV claim")
-    os.environ["OPENHANDS_API_KEY"] = api_key
     automation_id = os.environ.get("AUTOMATION_ID") or config.get("automation_id") or ""
-    if not automation_id:
-        raise RuntimeError("AUTOMATION_ID is unknown; cannot bind a dispatch target")
     from dispatch_target import claim_dispatch_target, render_dispatch_target  # noqa: PLC0415
 
     target = claim_dispatch_target(wait_seconds=30, automation_id=automation_id)
