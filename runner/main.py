@@ -6,10 +6,10 @@ agent is asked to do — the prompt lives in ``prompts/<task>.md`` in this
 repository, so the repository is the source of truth for the fleet and no
 prompt is ever copied into a tarball.
 
-``config.task`` selects the prompt. Triase additionally claims the dispatch
-target the issue-triage bridge queued, because ``POST /{id}/dispatch`` carries
-no body; Gerbang reads its target from the pull-request list itself (the
-``SASARAN`` rule in its prompt).
+``config.task`` selects the prompt. The target comes from one of two places: a
+GitHub-triggered run reads the issue or pull-request number out of
+``AUTOMATION_EVENT_PAYLOAD``; a run dispatched by a repository bridge claims the
+target the bridge queued, because ``POST /{id}/dispatch`` carries no body.
 """
 
 from __future__ import annotations
@@ -132,8 +132,55 @@ def ensure_repository(repository: str) -> str | None:
         return None
 
 
-def claim_target(task: str, config: dict) -> str:
-    """Append the claimed dispatch target block for the triage prompt."""
+def _event_number(node: object, key: str, depth: int = 0) -> int | None:
+    """Find ``<key>.number`` anywhere in the payload; the shape varies by event."""
+    if depth > 6:
+        return None
+    if isinstance(node, dict):
+        inner = node.get(key)
+        if isinstance(inner, dict) and isinstance(inner.get("number"), int):
+            return inner["number"]
+        values: list = list(node.values())
+    elif isinstance(node, list):
+        values = node[:10]
+    else:
+        return None
+    for value in values:
+        found = _event_number(value, key, depth + 1)
+        if found is not None:
+            return found
+    return None
+
+
+def event_target_block(task: str) -> str:
+    """The ``## Event Payload`` block for a GitHub-triggered run, or ``""``."""
+    raw = os.environ.get("AUTOMATION_EVENT_PAYLOAD", "")
+    if not raw:
+        return ""
+    try:
+        payload = json.loads(raw)
+    except json.JSONDecodeError:
+        print("[runner] AUTOMATION_EVENT_PAYLOAD is not JSON; ignoring", flush=True)
+        return ""
+    key = "pull_request" if task == "gerbang" else "issue"
+    number = _event_number(payload, key)
+    if number is None:
+        return ""
+    body = json.dumps(payload, ensure_ascii=False, indent=1)
+    if len(body) > 20000:
+        body = body[:20000] + "\n… (dipotong)"
+    label = "pull request" if task == "gerbang" else "issue"
+    return (
+        f"\n\n## Event Payload\n\nPeristiwa {label} nomor **{number}** — inilah sasarannya.\n\n"
+        f"```json\n{body}\n```\n"
+    )
+
+
+def target_block(task: str, config: dict) -> str:
+    """Target for this run: the event payload when GitHub woke us, else the KV claim."""
+    block = event_target_block(task)
+    if block:
+        return block
     if task != "triase":
         return ""
     automation_id = os.environ.get("AUTOMATION_ID") or config.get("automation_id") or ""
@@ -185,7 +232,7 @@ def main() -> int:
         raise SystemExit(f"config.task must be one of {SUPPORTED_TASKS}, got {task!r}")
     repository = config.get("repository") or "cipansor/cipansor"
     prompt = load_prompt(task)
-    prompt += claim_target(task, config)
+    prompt += target_block(task, config)
     clone = ensure_repository(repository)
     location = clone or "(clone gagal — clone sendiri sebelum membaca kode)"
     prompt += (
