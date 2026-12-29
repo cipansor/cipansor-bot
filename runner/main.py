@@ -105,10 +105,15 @@ def ensure_repository(repository: str) -> str | None:
         print(f"[runner] repository already cloned at {found}", flush=True)
         return found
     token = ""
-    try:
-        token = get_secret("GITHUB_TOKEN")
-    except Exception as exc:  # a public repo clones without a token
-        print(f"[runner] no GITHUB_TOKEN for the clone: {exc}", flush=True)
+    for name in ("GITHUB_BOT_TOKEN", "GITHUB_TOKEN"):
+        try:
+            token = get_secret(name)
+            if token:
+                break
+        except Exception:
+            continue
+    if not token:  # the repository is public, so the clone needs no token
+        print("[runner] no token for the clone; continuing anonymously", flush=True)
     target = os.path.join(os.getcwd(), repository.rsplit("/", 1)[-1])
     auth = f"x-access-token:{token}@" if token else ""
     url = f"https://{auth}github.com/{repository}.git"

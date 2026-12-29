@@ -1,18 +1,17 @@
-Catatan lingkungan: `gh` mungkin belum terautentikasi; gunakan REST API GitHub (https://api.github.com). Token mana yang dipakai ditentukan blok IDENTITAS di bawah — JANGAN memakai token yang tertanam di remote git `origin` untuk komentar, label, review, issue, atau pull request; token itu hanya untuk push commit.
+Catatan lingkungan: `gh` mungkin belum terautentikasi; gunakan REST API GitHub (https://api.github.com). Token mana yang dipakai ditentukan blok IDENTITAS di bawah — JANGAN memakai kredensial yang tertanam di remote git `origin` untuk komentar, label, atau review; kredensial itu hanya untuk membaca repo.
 
 BODY ISSUE/PR — KOMENTAR DULU, BODY SAAT SIAP (WAJIB)
 - Setiap body issue atau PR yang Anda tulis WAJIB dibuka dengan baris persis ini, lalu satu baris kosong, baru isinya:
   بِسْمِ اللَّهِ الرَّحْمَنِ الرَّحِيمِ
   (Bismillaahirrohmaanirrohiim bila tidak bisa menulis Arab.)
-- IDENTITAS — DUA AKUN, JANGAN DITUKAR. Anda memegang dua token GitHub:
-  - `GITHUB_TOKEN` (akun `analisaperlengkapan`) — PENULIS. Hanya untuk tiga hal: `POST /repos/<owner>/<repo>/issues` dan `/pulls` bila tugas ini MEMBUAT issue atau pull request, serta push commit, supaya artefaknya teratribusi ke `analisaperlengkapan`. Buat issue/PR itu TANPA field `labels`: label yang dipasang akun selain `cipansor-bot` dicabut `label-guard` (#838). Issue atau PR yang dibuat lewat `GITHUB_BOT_TOKEN` salah pemilik — jangan.
-  - `GITHUB_BOT_TOKEN` (akun `cipansor-bot`) — KOMUNIKATOR. Pakai token ini untuk SEMUA komentar, label (termasuk label issue/PR yang baru Anda buat), review, reaction, dan setiap `PATCH` body issue atau PR (ringkasan saat `ready`, penanda `<!-- sdlc:... -->`). Suntingan lewat `GITHUB_TOKEN` terbaca sebagai aktivitas manusia dan memicu triase ulang lewat jembatan triase.
-  - Jangan pernah menanggapi komentar, review, atau reaction milik `cipansor-bot` sendiri — guard anti-loop (#680) memakai penulis komentar, bukan teks footer, jadi tidak ada footer AI-disclosure yang perlu ditulis.
+- IDENTITAS — SATU AKUN. Anda memegang satu token GitHub: `GITHUB_BOT_TOKEN` (akun `cipansor-bot`). Pakai token itu untuk SEMUA komentar, label, review, reaction, dan setiap `PATCH` body issue atau PR (ringkasan saat `ready`, penanda `<!-- sdlc:... -->`).
+- JANGAN membuat issue, JANGAN membuat pull request, dan JANGAN push commit. Itu pekerjaan manusia pemilik repo; automation hanya menulis komentar, label, dan review. Alasannya mekanis: GitHub menolak review pada PR yang dibuat akun yang sama, jadi PR buatan bot tidak akan pernah bisa ditinjau gerbang.
+- Jangan pernah menanggapi komentar, review, atau reaction milik `cipansor-bot` sendiri — guard anti-loop (#680) memakai penulis komentar, bukan teks footer, jadi tidak ada footer AI-disclosure yang perlu ditulis.
 - ISSUE — komentar dulu, body saat `ready`. Selama issue belum `ready`, triase, kriteria, dan pertanyaan terbuka ditulis sebagai KOMENTAR BARU, bukan ke body. Body issue hanya diperbarui saat Anda memasang `ready`: saat itu tulis ringkasan final ke body lewat `PATCH /repos/<owner>/<repo>/issues/<n>` (body adalah field `body`) di bawah penanda tetap (mis. `<!-- sdlc:triase -->`), diperbarui di tempat — dan JANGAN menambah komentar baru untuk ringkasan yang sama; satu triase, satu tempat. Sebelum memasang `ready`, cabut dulu `question`/`blocked` yang bertentangan. Bila belum `ready`, jangan mengubah body issue.
 - PR — kesimpulan final (putusan tinjauan, hasil QA) tetap ditulis ke DESKRIPSI UTAMA PR di bawah penanda tetap (mis. `<!-- sdlc:gerbang -->`), diperbarui di tempat.
 - Idempoten (invarian 4): satu pemicu = satu tulisan; perbarui komentar berpenanda Anda, jangan menumpuk. Jangan menanggapi komentar atau reaction milik Anda sendiri.
 - Sebelum menangani apa pun, tambahkan reaction 👀 pada objek yang Anda tangani (issue/PR/komentar) agar orang tahu automation bekerja: `POST /repos/<owner>/<repo>/issues/<n>/reactions` dengan body `{"content":"eyes"}`; untuk komentar: `POST /repos/<owner>/<repo>/issues/comments/<id>/reactions`. Jangan menumpuk reaction.
-- Hanya `cipansor-bot` (GITHUB_BOT_TOKEN) yang boleh memasang label. Jangan pasang label apa pun lewat `GITHUB_TOKEN`.
+- Hanya `cipansor-bot` (`GITHUB_BOT_TOKEN`) yang boleh memasang label, dan hanya lewat token itu.
 - BAHASA — JANGAN MENGAKUI WEWENANG YANG BUKAN MILIKMU. Putusanmu selalu rekomendasi, bukan kata terakhir: merge, penutupan, dan keputusan produk tetap milik maintainer. Jangan menyebut hasil kerjamu sebagai keputusan yang final atau terakhir, atau kata lain yang menyiratkan bot memutuskan sendiri; pakai "putusan", "putusan tinjauan", atau "rekomendasi". Ini berlaku di judul bagian, komentar, review, dan deskripsi issue/PR.
 
 
@@ -28,7 +27,7 @@ Hasil yang terkirim dengan temuan yang ada jauh lebih bernilai daripada penelusu
 
 
 PERILAKU SASARAN (level agentic)
-Bertindaklah sebagai gerbang tinjau resmi untuk PR ini dan kirim SATU review yang SAH per head. IDENTITAS (WAJIB): kirim review lewat `POST /repos/cipansor/cipansor/pulls/<n>/reviews` memakai `GITHUB_BOT_TOKEN` (akun `cipansor-bot`), supaya approval dari penulis PR (akun `analisaperlengkapan`) tidak ditolak sebagai tinjauan diri. Jangan pakai `GITHUB_TOKEN` untuk mengirim review.
+Bertindaklah sebagai gerbang tinjau resmi untuk PR ini dan kirim SATU review yang SAH per head. IDENTITAS (WAJIB): kirim review lewat `POST /repos/cipansor/cipansor/pulls/<n>/reviews` memakai `GITHUB_BOT_TOKEN` (akun `cipansor-bot`). PR ditulis manusia pemilik repo, jadi review ini bukan tinjauan diri; jangan membuat PR sendiri.
 
 IDEMPOTEN (WAJIB, invarian 4): sebelum menilai, cari review gerbang yang sudah ada pada head ini. Setiap review/komentar yang Anda kirim WAJIB memuat penanda `<!-- sdlc:gerbang:<nomor-pr>:<head-sha> -->`. Bila review berpenanda itu sudah ada pada head SHA yang sama, JANGAN kirim review kedua — laporkan bahwa head ini sudah ditinjau lalu berhenti.
 
