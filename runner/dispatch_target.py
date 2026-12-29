@@ -2,8 +2,9 @@
 
 The bridge writes one target entry per issue and, after ``POST /dispatch``
 returns a run id, a run-specific mapping ``triage-run-<run_id>``.  The agent
-sandbox cannot read that store: the runner process holds
-``OPENHANDS_API_KEY``, but the agent terminal does not inherit it.  This module
+terminal cannot read that store: only the runner process holds the run-scoped
+``AUTOMATION_KV_TOKEN`` the automation service injects, and the agent does not
+inherit it.  This module
 therefore runs inside the runner (before the agent prompt is sent), waits for
 the mapping belonging to *this* run, claims that exact target atomically with
 ``if_version``, and returns it so the runner can append a ``## Dispatch Target``
@@ -230,12 +231,56 @@ def _prune_expired_targets(
             )
 
 
+def _kv_request(
+    method: str,
+    key: str,
+    *,
+    api_key: str = "",
+    api_url: str | None = None,
+    automation_id: str = "",
+    payload: dict[str, Any] | None = None,
+    query: dict[str, Any] | None = None,
+) -> tuple[int, Any]:
+    """Reach the automation KV store.
+
+    A run gets ``AUTOMATION_KV_TOKEN`` scoped to its own automation, so the
+    runner never needs an account-wide API key. The account-key path stays as a
+    fallback for a runner started outside the automation service.
+    """
+    token = os.environ.get("AUTOMATION_KV_TOKEN", "")
+    base = os.environ.get("AUTOMATION_API_URL", "").rstrip("/")
+    if token and base:
+        url = f"{base}/v1/kv/{urllib.parse.quote(key, safe='')}"
+        params = dict(query or {})
+    else:
+        url = f"{_api_root(api_url)}/kv/{urllib.parse.quote(key, safe='')}"
+        params = dict(query or {})
+        params["automation_id"] = automation_id
+        token = api_key
+    if params:
+        url = f"{url}?{urllib.parse.urlencode(params)}"
+    data = None if payload is None else json.dumps(payload).encode()
+    headers = {"Authorization": f"Bearer {token}"}
+    if data is not None:
+        headers["Content-Type"] = "application/json"
+    request = urllib.request.Request(url, data=data, method=method, headers=headers)
+    try:
+        with urllib.request.urlopen(request, timeout=30) as response:
+            raw = response.read()
+            try:
+                return response.status, json.loads(raw or b"{}")
+            except json.JSONDecodeError:
+                return response.status, {}
+    except urllib.error.HTTPError as error:
+        return error.code, {}
+
+
 def _read_key(
     key: str, api_key: str, automation_id: str, api_url: str | None
 ) -> tuple[dict[str, Any], int] | None:
-    query = urllib.parse.urlencode({"meta": "true", "automation_id": automation_id})
-    status, body = _request(
-        "GET", f"/kv/{urllib.parse.quote(key, safe='')}?{query}", api_key=api_key, api_url=api_url
+    status, body = _kv_request(
+        "GET", key, api_key=api_key, api_url=api_url, automation_id=automation_id,
+        query={"meta": "true"},
     )
     if status == 404:
         return None
@@ -243,9 +288,9 @@ def _read_key(
         raise TargetClaimError(f"could not read {key} (HTTP {status})")
     value = body.get("value")
     version = body.get("version")
-    if not isinstance(value, dict) or not isinstance(version, int):
-        raise TargetClaimError(f"{key} has an invalid value/version")
-    return value, version
+    if not isinstance(value, dict):
+        raise TargetClaimError(f"{key} has an invalid value")
+    return value, version if isinstance(version, int) else 0
 
 
 def _write_key(
@@ -256,15 +301,9 @@ def _write_key(
     automation_id: str,
     api_url: str | None,
 ) -> bool:
-    query = urllib.parse.urlencode(
-        {"if_version": version, "automation_id": automation_id}
-    )
-    status, _ = _request(
-        "PUT",
-        f"/kv/{urllib.parse.quote(key, safe='')}?{query}",
-        api_key=api_key,
-        api_url=api_url,
-        payload=value,
+    status, _ = _kv_request(
+        "PUT", key, api_key=api_key, api_url=api_url, automation_id=automation_id,
+        payload=value, query={"if_version": version},
     )
     if status == 409:
         return False
@@ -274,12 +313,8 @@ def _write_key(
 
 
 def _delete_key(key: str, api_key: str, automation_id: str, api_url: str | None) -> int:
-    query = urllib.parse.urlencode({"automation_id": automation_id})
-    status, _ = _request(
-        "DELETE",
-        f"/kv/{urllib.parse.quote(key, safe='')}?{query}",
-        api_key=api_key,
-        api_url=api_url,
+    status, _ = _kv_request(
+        "DELETE", key, api_key=api_key, api_url=api_url, automation_id=automation_id
     )
     return status
 
@@ -311,8 +346,8 @@ def claim_dispatch_target(
     if _event_issue(event_payload) is not None:
         return None
     api_key = api_key or os.environ.get("OPENHANDS_API_KEY", "")
-    if not api_key:
-        raise TargetClaimError("OPENHANDS_API_KEY is not available to the runner")
+    if not api_key and not os.environ.get("AUTOMATION_KV_TOKEN"):
+        raise TargetClaimError("no KV credential is available to the runner")
     run_id = run_id or os.environ.get("AUTOMATION_RUN_ID") or ""
     if not run_id:
         raise TargetClaimError(
@@ -405,7 +440,7 @@ def release_dispatch_target() -> None:
         return
     _CLAIM = None
     api_key = os.environ.get("OPENHANDS_API_KEY", "")
-    if not api_key:
+    if not api_key and not os.environ.get("AUTOMATION_KV_TOKEN"):
         return
     automation_id = str(claim.get("automation_id") or AUTOMATION_ID)
     api_url = claim.get("api_url")

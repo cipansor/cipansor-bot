@@ -49,13 +49,17 @@ berpenanda `<!-- sdlc:gerbang:` (aturan `SASARAN` di prompt-nya).
 
 | Nama | Dipakai oleh | Isi |
 |---|---|---|
-| `GITHUB_TOKEN` | clone repo | PAT akun penulis (`analisaperlengkapan`), scope `repo` |
-| `GITHUB_BOT_TOKEN` | agent (komentar, label, review) | PAT akun `cipansor-bot` |
-| `AUTOMATION_API_KEY` | runner, klaim KV | API key OpenHands level **Automation builder** |
+| `GITHUB_TOKEN` | clone repo, push commit, buat issue/PR | PAT akun penulis (`analisaperlengkapan`), scope `repo` |
+| `GITHUB_BOT_TOKEN` | komentar, label, review, reaction | PAT akun `cipansor-bot` |
 
-`GITHUB_TOKEN` dan `GITHUB_BOT_TOKEN` juga sampai ke sandbox agent, karena
-prompt memerintahkan dua identitas itu: komentar/label/review lewat
-`cipansor-bot`, pembuatan issue/PR dan push lewat akun penulis.
+Keduanya adalah **secret akun OpenHands** (Settings → Secrets), bukan token
+yang tertanam di sandbox percakapan: automation berjalan di sandbox lain dan
+hanya membaca secret akun.
+
+Klaim target dispatch **tidak** butuh kunci akun. Layanan automation menyuntik
+`AUTOMATION_KV_TOKEN` (dan `AUTOMATION_API_URL`) ke setiap run, ter-scope ke
+automation itu sendiri; runner memakainya untuk membaca `triage-run-<run_id>`
+lalu mengklaim `triage-target-<n>`. Tanpa token itu run gagal-tertutup.
 
 ## Mengubah perilaku
 
