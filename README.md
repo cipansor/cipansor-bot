@@ -49,12 +49,17 @@ berpenanda `<!-- sdlc:gerbang:` (aturan `SASARAN` di prompt-nya).
 
 | Nama | Dipakai oleh | Isi |
 |---|---|---|
-| `GITHUB_TOKEN` | clone repo, push commit, buat issue/PR | PAT akun penulis (`analisaperlengkapan`), scope `repo` |
-| `GITHUB_BOT_TOKEN` | komentar, label, review, reaction | PAT akun `cipansor-bot` |
+| `GITHUB_BOT_TOKEN` | clone repo, komentar, label, review, reaction | PAT akun `cipansor-bot`, scope `repo` |
 
-Keduanya adalah **secret akun OpenHands** (Settings → Secrets), bukan token
-yang tertanam di sandbox percakapan: automation berjalan di sandbox lain dan
-hanya membaca secret akun.
+Ini **secret akun OpenHands** (Settings → Secrets), bukan token yang tertanam
+di sandbox percakapan: automation berjalan di sandbox lain dan hanya membaca
+secret akun.
+
+Satu akun cukup karena armada **tidak pernah** membuat issue, membuat pull
+request, atau push commit — itu pekerjaan manusia pemilik repo. Aturannya
+mekanis: GitHub menolak review pada PR yang dibuat akun yang sama, jadi PR
+buatan `cipansor-bot` tidak akan pernah bisa ditinjau gerbang. Automation yang
+kelak membuat PR (mis. `Tiket jadi PR`) butuh PAT akun penulis tersendiri.
 
 Klaim target dispatch **tidak** butuh kunci akun. Layanan automation menyuntik
 `AUTOMATION_KV_TOKEN` (dan `AUTOMATION_API_URL`) ke setiap run, ter-scope ke
@@ -72,4 +77,6 @@ lalu mengklaim `triage-target-<n>`. Tanpa token itu run gagal-tertutup.
 ## Batas
 
 - Tidak ada rahasia di repo ini. Jangan pernah menambahkan token.
+- Automation tidak membuat issue, PR, atau commit; kalau sebuah prompt baru
+  membutuhkannya, akun penulisnya harus berbeda dari `cipansor-bot`.
 - Jangan menaruh logika pemicu di sini: pemicu hidup di `cipansor/cipansor`.
