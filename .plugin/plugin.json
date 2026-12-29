@@ -1,0 +1,41 @@
+{
+  "name": "cipansor-fleet",
+  "version": "0.1.0",
+  "description": "Armada automation Yayasan Pesantren Cipansor: runner + prompt sebagai sumber kebenaran",
+  "automation": {
+    "schema_version": "openhands.automation.plugin.v1",
+    "entrypoint": {
+      "runner": "script",
+      "command": "python3 runner/main.py",
+      "setup_script": "runner/setup.sh",
+      "working_dir": "."
+    },
+    "runtime": {
+      "agent_profile": {
+        "required": true,
+        "default_name": "default"
+      }
+    },
+    "config_schema": {
+      "type": "object",
+      "required": ["task"],
+      "additionalProperties": false,
+      "properties": {
+        "task": {
+          "type": "string",
+          "enum": ["triase", "gerbang"],
+          "description": "Prompt di prompts/<task>.md"
+        },
+        "repository": {
+          "type": "string",
+          "default": "cipansor/cipansor",
+          "description": "Repo yang di-clone ke sandbox"
+        },
+        "automation_id": {
+          "type": "string",
+          "description": "Id automation ini, dipakai klaim dispatch target (diisi saat deploy)"
+        }
+      }
+    }
+  }
+}
