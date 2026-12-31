@@ -42,6 +42,7 @@ akun `cipansor-bot`:
   "komentar": {"badan": "…", "penanda": "<!-- sdlc:triase -->"},
   "body": "…",
   "tutup": false,
+  "lain": [{"sasaran": "issue", "nomor": 17, "label": {"tambah": ["priority:high"]}}],
   "tinjauan": {"putusan": "APPROVE", "badan": "…"}
 }
 ```

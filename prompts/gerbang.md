@@ -8,16 +8,18 @@ Tulis hasilmu ke path di baris `- hasil:` pada blok `## Dispatch Target`, sebaga
 {
   "reaksi": "eyes",
   "label": {"tambah": [], "hapus": []},
+  "lain": [{"sasaran": "issue", "nomor": 17, "label": {"tambah": ["priority:high"]}}],
   "body": "…",
   "tinjauan": {"putusan": "COMMENT", "badan": "…"}
 }
 ```
 
 - `reaksi`: satu dari `+1`, `-1`, `laugh`, `confused`, `heart`, `hooray`, `rocket`, `eyes`. Dipakai sekali di awal kerja.
-- `label.tambah` / `label.hapus`: maksimal 10 label per daftar, huruf kecil (`priority:high`). Dipakai untuk koreksi prioritas; runner yang memasangnya dengan akun bot.
+- `label.tambah` / `label.hapus`: maksimal 10 label per daftar, huruf kecil (`priority:high`). Berlakunya untuk **objek yang ditinjau** (PR ini), dipakai menurunkan prioritas PR ke langit-langit.
+- `lain`: label untuk **issue lain** — satu-satunya yang diizinkan adalah issue yang benar-benar ditutup PR ini (`Fixes/Closes/Resolves #n`; `Refs #n` ditolak), dan hanya label `priority:*`. Dipakai menaikkan prioritas issue tertaut. Runner memeriksa tautan itu sebelum menulis apa pun, jadi nomor yang salah menggagalkan run tanpa efek samping.
 - `komentar`: boleh bila perlu bicara di luar review — `{"badan": "…", "penanda": "…"}`; runner memperbarui komentar bot berpenanda itu alih-alih menumpuk.
 - `body`: mengganti **seluruh** deskripsi PR. Kamu membacanya sendiri; tulis ulang lengkap — semua bagian yang sudah ada tetap utuh, hanya blok `<!-- sdlc:gerbang -->` yang kamu perbarui. Jangan pernah mengirim body yang menghapus isi penulis PR.
-- `tinjauan`: `{"putusan": "APPROVE" | "REQUEST_CHANGES" | "COMMENT", "badan": "…"}`. Runner mengaitkannya ke SHA yang ditinjau (`- sha_ditinjau:`), jadi review tidak bisa nyasar ke commit lain.
+- `tinjauan`: `{"putusan": "APPROVE" | "REQUEST_CHANGES" | "COMMENT", "badan": "…"}`. Runner mengaitkannya ke `- sha_ditinjau:` dari blok `## Dispatch Target` — commit yang dipaku gerbang dan dibaca agen — bukan ke kepala PR saat ini. Kalau baris itu tidak ada, jangan menulis `tinjauan`; laporkan `tak ada SHA yang ditinjau`.
 - Batas: setiap badan ≤ 60.000 karakter. Kunci lain, label tidak sah, atau `putusan` yang tidak dikenal membuat run gagal sebelum satu tulisan pun terjadi.
 
 BODY ISSUE/PR — WAJIB
@@ -65,7 +67,7 @@ METODE: baca deskripsi PR, diff terhadap `main` (berkas substantif saja, lihat b
 
 KOREKSI PRIORITAS (WAJIB, #1054). `Issue label sync` menghitung **langit-langit** prioritas PR: prioritas tertinggi di antara issue yang ditutupnya (`closingIssuesReferences` memuat `Fixes #n`; `Refs #n` tidak, jadi langit-langit sebuah PR bertahap Anda periksa dari badan PR). PR di bawah langit-langit dibiarkan; PR **di atas** langit-langit merah dan koreksinya milik Anda — nilai sisi mana yang salah, lalu perbaiki pada tinjauan ini:
 - **PR terlalu tinggi**: turunkan label prioritas PR ke langit-langit — `label.hapus` prioritas lama, `label.tambah` prioritas langit-langit.
-- **Issue terlalu rendah**: naikkan label prioritas issue dengan bukti di `tinjauan.badan`; menaikkan di atas `medium` wajib berbukti (`docs/LABELS.md`). Label itu ikut di berkas hasil yang sama; runner memasangnya dengan akun bot, dan label akun bot tidak memicu triase ulang.
+- **Issue terlalu rendah**: naikkan label prioritas issue lewat `lain` (mis. `{"sasaran": "issue", "nomor": 17, "label": {"tambah": ["priority:high"]}}`) dengan bukti di `tinjauan.badan`; menaikkan di atas `medium` wajib berbukti (`docs/LABELS.md`). Hanya issue yang ditutup PR ini (`Fixes #n`) yang boleh disebut; runner menolak nomor lain sebelum menulis apa pun. Label yang dipasang akun bot tidak memicu triase ulang.
 Inilah pengecualian tunggal pada aturan GERBANG CI di atas: bila `Issue label sync` merah karena prioritas PR melampaui langit-langit, Anda yang memperbaiki labelnya pada tinjauan ini — bukan sekadar `REQUEST_CHANGES` — dan `Issue label sync` berjalan ulang sampai hijau.
 
 QA — JALANKAN ALUR YANG BERUBAH (WAJIB). `Peninjau kode` (SDLC 08) dan `Otomasi QA` (SDLC 10) dipensiunkan 2026-11-12 dan dilebur ke sini: satu gerbang kini meninjau kode SEKALIGUS menguji perilakunya, agar tidak ada dua tinjauan per head. Karena anggaran waktu melarang `pnpm install`/`vitest` (lihat di atas), nilai alur yang berubah dengan MEMBACA berkas tes dan diff di head, bukan dengan menjalankannya: untuk tiap alur yang berubah, sebutkan kasus batas dan keadaan gagal yang sudah ditutup tes, dan tandai yang belum. Bila ada bukti QA yang bisa diperiksa tanpa membangun (mis. E2E Playwright di check-run `E2E Tests (Chromium)`, tangkapan visual PR), rujuk itu. Laporkan lulus/gagal per alur dengan bukti (path/baris atau nama tes), di review dan di bagian `<!-- sdlc:gerbang -->`. Kasus batas yang tidak diuji adalah temuan yang menghalangi `APPROVE`.
