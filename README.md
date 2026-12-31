@@ -18,13 +18,37 @@ automation dari repo ini. Pembagian itu keputusan #927.
 | `runner/main.py` | Runner: pilih prompt, klaim target dispatch, clone repo, jalankan conversation |
 | `runner/dispatch_target.py` | Klaim target dari KV automation (`POST /dispatch` tidak membawa body) |
 | `runner/setup.sh` | Pasang SDK OpenHands sebelum entrypoint |
-| `prompts/triase.md` | Prompt SDLC 15 · Triase issue |
-| `prompts/gerbang.md` | Prompt SDLC 18 · Gerbang tinjau PR |
+| `prompts/triase.md` | Prompt triase issue |
+| `prompts/gerbang.md` | Prompt gerbang tinjau PR |
+| `tests/test_prompts.py` | Kontrak prompt: berkas hasil, tanpa token, tanpa tulis langsung |
 
 `prompts/*.md` diturunkan dari blok yang sudah teruji di
 `cipansor/cipansor` (`scripts/deploy-sdlc-agents.py`: BODY, ANGGARAN WAKTU,
 tail SDLC 15/18), dengan penulis PR = `analisaperlengkapan` dan komunikator =
 `cipansor-bot`.
+
+## Kontrak hasil (agen tanpa token)
+
+Kedua prompt dibuka dengan `<!-- sdlc:hasil-json -->`. Penanda itu dibaca runner
+di `cipansor/cipansor` (`.github/scripts/sdlc-agent.py`): agen **tidak** diberi
+token GitHub, dan hasil kerjanya ditulis ke satu berkas JSON di path `- hasil:`
+pada blok `## Dispatch Target`. Runner memvalidasi lalu mengirimkannya dengan
+akun `cipansor-bot`:
+
+```json
+{
+  "reaksi": "eyes",
+  "label": {"tambah": ["bug"], "hapus": ["question"]},
+  "komentar": {"badan": "…", "penanda": "<!-- sdlc:triase -->"},
+  "body": "…",
+  "tutup": false,
+  "tinjauan": {"putusan": "APPROVE", "badan": "…"}
+}
+```
+
+Tanpa penanda itu, runner memakai mode lama (agen memegang token sendiri). Jadi
+prompt di sini dan runner di sana bisa merge dalam urutan apa pun: begitu prompt
+di `main` membawa penanda, run berikutnya memakai mode hasil.
 
 ## Satu run
 
